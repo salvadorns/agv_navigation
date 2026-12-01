@@ -10,7 +10,6 @@
 - **Cómo funciona, en una línea:** 3 cámaras → segmentación del camino con YOLOv8 → limpieza de la máscara con OpenCV → línea central (*centerline*) y punto objetivo → puntaje de calidad por cámara → fusión ponderada de las cámaras → controlador proporcional → comandos `linear.x` y `angular.z`.
 - **Estado:** prototipo de tesis (versión "V1"). Los comandos de salida están **normalizados y simulados**: todavía no se envían a motores reales. Está diseñado para integrarse más adelante con ROS2 (`/cmd_vel`).
 - **Módulo aparte:** un servidor de telemetría con Flask que corre en una Raspberry Pi. Recibe datos de sensores de un ESP32 y guarda fotos con esos datos en el nombre del archivo. No está conectado al pipeline de navegación.
-- **Proyecto hermano (fuera de este repo):** `Desktop\autonomouse vehicle\` contiene un **segundo pipeline**, de una sola cámara, con **behavioral cloning (PilotNet)** y un **controlador híbrido real PID + Geométrico + Pure Pursuit (+ Stanley)**. Ver la sección 12. Las afirmaciones de la presentación sobre BC y PID + Pure Pursuit corresponden a **ese** proyecto, no a este repo.
 - **Idioma:** el código, los comentarios y la documentación están en **español**. El usuario es estudiante de tesis, habla español rioplatense (usa "vos") y prefiere explicaciones simples, con analogías y listas para decir en voz alta en su presentación.
 
 ---
@@ -283,16 +282,15 @@ El layout es una fila de 3 paneles (LEFT, FRONT, RIGHT) de 640×480 más un pane
    - usar el promedio de las columnas activas;
    - subir `TRAJECTORY_TOP_IGNORE_RATIO`.
 2. **Las detecciones de objetos no afectan el control** (ver 6.8). No hay frenado ante obstáculos.
-3. **El controlador de este repo es solo P.** No hay PID completo ni pure pursuit geométrico (no se calcula la curvatura del arco). El PID completo y el Pure Pursuit están en el proyecto hermano (sección 12).
-4. **No hay *behavioral cloning* en este repositorio.** Está en el proyecto hermano (sección 12), y los dos pipelines no están conectados.
-5. Hay **una ruta absoluta hardcodeada** a `yolov8n.pt` en `detector.py`.
-6. El docstring de `inference.py` no coincide con el código (ver 6.2).
-7. Hay parámetros de config definidos pero sin usar: `FUSION_EXCLUDE_QUALITY_THRESHOLD` y `MASK_BINARY_THRESHOLD`.
-8. `MASK_TOP_CROP_RATIO` (0.25) es mayor que `TRAJECTORY_TOP_IGNORE_RATIO` (0.15), así que la franja superior de la trayectoria cae en una zona ya borrada y siempre está vacía.
-9. Hay una pequeña diferencia entre `run()` y `process_single_frame()` cuando la máscara limpia queda vacía. `process_single_frame()` crea `MaskResult(valid=False)` sin conservar ni la máscara ni la confianza.
-10. **Rendimiento:** torch funciona solo en CPU y en cada frame se ejecutan 3 modelos YOLO (best + yolov8n + 2cams), así que los FPS son bajos.
-11. Las velocidades de salida están normalizadas: falta escalarlas a valores reales del vehículo (`MAX_REAL_SPEED`).
-12. No hay tests automatizados con pytest: `test_pipeline.py` es un script con `assert`.
+3. **El controlador de este repo es solo P.** No hay PID completo ni pure pursuit geométrico (no se calcula la curvatura del arco). 
+4. Hay **una ruta absoluta hardcodeada** a `yolov8n.pt` en `detector.py`.
+5. El docstring de `inference.py` no coincide con el código (ver 6.2).
+6. Hay parámetros de config definidos pero sin usar: `FUSION_EXCLUDE_QUALITY_THRESHOLD` y `MASK_BINARY_THRESHOLD`.
+7. `MASK_TOP_CROP_RATIO` (0.25) es mayor que `TRAJECTORY_TOP_IGNORE_RATIO` (0.15), así que la franja superior de la trayectoria cae en una zona ya borrada y siempre está vacía.
+8. Hay una pequeña diferencia entre `run()` y `process_single_frame()` cuando la máscara limpia queda vacía. `process_single_frame()` crea `MaskResult(valid=False)` sin conservar ni la máscara ni la confianza.
+9. **Rendimiento:** torch funciona solo en CPU y en cada frame se ejecutan 3 modelos YOLO (best + yolov8n + 2cams), así que los FPS son bajos.
+10. Las velocidades de salida están normalizadas: falta escalarlas a valores reales del vehículo (`MAX_REAL_SPEED`).
+11. No hay tests automatizados con pytest: `test_pipeline.py` es un script con `assert`.
 
 ---
 
@@ -300,16 +298,14 @@ El layout es una fila de 3 paneles (LEFT, FRONT, RIGHT) de 640×480 más un pane
 
 El usuario está preparando una presentación oral. Hay una diapositiva titulada **"04 · Funciones y resultados técnicos II — Percepción, trayectoria y control en un único pipeline"** con este contenido:
 - Encabezado: `CÁMARAS → MÁSCARA → CENTERLINE → CONTROL → COMANDOS`.
-- Viñetas: "OpenCV + filtros morfológicos + suavizado → centerline", "Behavioral cloning para bulevar y calle adoquinada", "Control híbrido PID + Pure Pursuit → salidas simuladas de motor".
+- Viñeta: "OpenCV + filtros morfológicos + suavizado → centerline".
 - Una captura del panel FRONT (camino verde, línea amarilla, punto rojo, círculo FUSED, detección "Persona 44%", H=43.2deg, A=+0.07) y un video en un celular que muestra el prototipo (un buggy chico) recorriendo un bulevar.
 
 Hay otra diapositiva con el diagrama de los 8 módulos (camera_manager → inference → mask_processor → trajectory / quality → **fusion** → **controller** → visualizer), con `fusion.py` y `controller.py` resaltados.
 
 **⚠️ Cómo se relacionan las diapositivas con el código (señalarlo con tacto si piden material para la presentación):**
-- **"Control híbrido PID + Pure Pursuit"** es correcto **para el proyecto hermano** (`autonomouse vehicle/pipeline/control.py`). En el pipeline de 3 cámaras de este repo, el control es solo proporcional. No hay que mezclar los dos al explicarlo.
-- **"Behavioral cloning"** existe (PilotNet, en el proyecto hermano). **"Para bulevar y calle adoquinada"** no está programado como un modo por tipo de calle: el BC toma el control automáticamente cuando la confianza geométrica es baja.
-- La diapositiva dice "suavizado → centerline", pero en este repo no hay suavizado de imagen: el suavizado está en los **comandos** (EMA). En el proyecto hermano, el BC sí aplica un GaussianBlur 3×3 como preprocesamiento.
-- La "Persona 44%" que se ve en la captura **no hace frenar** al vehículo, en ninguno de los dos pipelines. En el `main.py` del proyecto hermano solo dispara un banner de alerta visual si los pies de la persona caen sobre el camino.
+- La diapositiva dice "suavizado → centerline", pero en este repo no hay suavizado de imagen: el suavizado está en los **comandos** (EMA).
+- La "Persona 44%" que se ve en la captura **no hace frenar** al vehículo.
 
 **Explicaciones simples que el usuario ya aprobó** (conviene reutilizar el mismo estilo):
 - *Punto rojo:* "como cuando manejamos: no miramos el capó, miramos unos metros adelante".
@@ -339,70 +335,5 @@ Hay otra diapositiva con el diagrama de los 8 módulos (camera_manager → infer
 | EMA | media móvil exponencial, usada para suavizar los comandos |
 | Cierre morfológico | dilatar y después erosionar: rellena huecos |
 | ROI | región de interés: la parte de la imagen que se analiza |
-| BC | *Behavioral cloning*: una red aprende a imitar el giro de un conductor humano a partir de imágenes |
-| PilotNet | CNN de NVIDIA (2016) que va de la imagen al ángulo de dirección |
-| Stanley | controlador de seguimiento de trayectoria que combina heading y error lateral |
 
----
 
-## 12. Proyecto hermano: `Desktop\autonomouse vehicle\` (BC + control híbrido)
-
-Es una carpeta **fuera del repo `tesis`**, con su propio `venv` y su propio `requirements_pipeline.txt` (opencv, **tensorflow**, ultralytics y numpy). La cabecera de los scripts dice "AUTHOR: Salvador Novillo Saravia". Trabaja con **una sola cámara**, procesa un video y escribe un video anotado (`output_nav*.mp4`). No muestra una ventana en vivo.
-
-Detalle completo del BC (dataset, entrenamiento, métricas, preguntas abiertas): ver [CHECKLIST_BEHAVIORAL_CLONING.md](CHECKLIST_BEHAVIORAL_CLONING.md).
-
-### Archivos
-| Archivo | Rol |
-|---|---|
-| `main.py` | Pipeline 1: segmentación + BC + detección de personas. Solo visualización (centroide del camino, flecha de giro del BC y alerta si hay una persona sobre el camino) |
-| `main_nav.py` | **Pipeline 2, "geometry-first"**: segmentación → geometría → controlador híbrido → fusión con BC → filtros de seguridad |
-| `pipeline/segmentation.py` | YOLO-seg (`2cams.pt` o `best.pt`), `ROAD_CLASS_ID = 0`, confianza 0.4 |
-| `pipeline/geometry.py` | Bordes del camino en 8 líneas de escaneo, polinomios de grado 2, error lateral, heading, curvatura, lookahead y confianza |
-| `pipeline/control.py` | Estrategias PID, Geométrica, Pure Pursuit y Stanley + fusión con BC + filtros |
-| `pipeline/steering.py` | `SteeringModule`: inferencia del modelo BC con suavizado de media móvil (10 frames) |
-| `pipeline/detection.py` | yolov8n, solo personas |
-| `pipeline/visualization.py`, `nav_visualization.py` | overlays de los videos |
-| `Untitled0.ipynb` | Entrenamiento del BC en Colab |
-| `model_best_val_loss.keras` | Modelo BC entrenado |
-| `labels_generadas.csv` | 5351 etiquetas extraídas de los nombres de archivo |
-
-### Uso
-```
-python main_nav.py --input video.mp4 --seg 2cams.pt --steer model_best_val_loss.keras --output output_nav.mp4
-  [--seg-conf 0.4] [--det-conf 0.45] [--smooth 10] [--pid-kp 0.6] [--pid-ki 0.05] [--pid-kd 0.1]
-```
-Sin `--steer`, funciona solo con geometría. En la máquina del usuario hay que usar `py` o el `venv` de esa carpeta. No se verificó que corra.
-
-### Geometría (`geometry.py`)
-- **8 líneas de escaneo** en el 25, 35, 45, 55, 65, 75, 82 y 88% de la altura. En cada una se buscan los bordes izquierdo y derecho del camino (ancho mínimo 20 px).
-- **Respaldo de un solo borde:** si un borde toca el límite de la imagen, se estima a partir del otro usando el ancho promedio de los últimos 60 frames.
-- **Polinomios** `x = f(y)` de grado 2 para el borde izquierdo, el derecho y el centro (con al menos 3 puntos).
-- **Error lateral** en la fila del 80%: `(cx − W/2)/(W/2)`.
-- **Heading:** `atan2(dx, dy)` entre la fila del 80% y la del 50%.
-- **Curvatura:** la del polinomio central.
-- **Lookahead:** en la fila del 60%.
-- **Confianza** = `(0.60·franjas_válidas/8 + 0.15·izq_visible + 0.15·der_visible + 0.10·polinomio_ok − 0.15·respaldo_un_borde) × confianza_segmentación`.
-- Convención: **positivo = girar a la DERECHA**. Es al revés que `angular.z` en el repo `tesis`.
-
-### Controlador (`control.py`)
-| Estrategia | Fórmula |
-|---|---|
-| PID | `Kp·e + Ki·Σe + Kd·Δe` sobre el error lateral (0.60 / 0.05 / 0.10), con anti-windup (integral limitada a ±1) |
-| Geométrica | `0.5·e_lat + 0.4·(heading/45°) + 0.3·tanh(50·curvatura)` |
-| Pure Pursuit | `atan2(dx, dy)` hacia el punto de lookahead, normalizado (±45° = ±1) |
-| Stanley | `heading/45° + atan2(0.3·e_lat, 0.3)/45°`. **Se calcula pero no entra en la mezcla** |
-| **Compuesto** | `0.40·Geométrica + 0.35·PID + 0.25·PurePursuit` |
-
-**Fusión con BC según la confianza:** si es ≥ 0.70, 100% compuesto; si es ≤ 0.30, 100% BC; en el medio, mezcla lineal. Si |compuesto − BC| > 0.45, se marca `diverged` (es solo un aviso).
-
-**Filtros de seguridad:** saturación ±1 → limitador de cambio (0.12 por frame) → EMA (α = 0.35). La salida es `steer_final` ∈ [−1, 1]. Para pasarla a grados: `× MAX_STEERING_ANGLE_DEG`.
-
-**Diferencia con el repo `tesis`:** este controlador **no genera una velocidad lineal**, solo el giro. Tampoco tiene estados de seguridad (NORMAL, STOPPED, etc.) ni fusión multicámara.
-
-### Behavioral cloning (resumen)
-- **Modelo:** PilotNet de NVIDIA en Keras, con 252.219 parámetros. Entrada YUV de 66×200 (recorte de las filas 150 a 350, desenfoque 3×3, /255). Salida: un ángulo de dirección continuo, `steering_raw/100`.
-- **Datos:** 5351 imágenes en 4 carpetas. La etiqueta sale del nombre del archivo, `ID_STEER_X_Y.jpg`. Después del balanceo (25 bins, máximo 400 por bin) quedaron 2107. División 80/20: 1685 / 422.
-- **Aumentos:** pan, zoom, brillo y espejado con inversión del ángulo.
-- **Entrenamiento:** MSE, Adam con lr 1e-4, lote 64, en Colab. Se cortó por early stopping en la época 17 de 30. **Mejor val_loss: 0.0755** (RMSE ≈ 0.27 normalizado).
-- **Prueba sobre video:** predicciones en [−0.29, +0.15], con promedio −0.014. Son giros chicos.
-- **Preguntas abiertas:** las unidades de `steering_raw`, el significado de los otros campos del nombre de archivo, qué calle hay en cada carpeta y si se probó en el vehículo.
