@@ -104,6 +104,7 @@ class FusionResult:
     global_quality: float = 0.0              # Calidad global ponderada
     num_valid_cameras: int = 0               # Cámaras válidas en esta fusión
     valid: bool = False
+    right_curve: bool = False                # Si se activó el refuerzo por curva derecha
 
 
 @dataclass

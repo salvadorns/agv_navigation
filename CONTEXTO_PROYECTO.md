@@ -337,3 +337,19 @@ Hay otra diapositiva con el diagrama de los 8 módulos (camera_manager → infer
 | ROI | región de interés: la parte de la imagen que se analiza |
 
 
+
+---
+
+## 12. Correr con el modelo de adoquines (`3cams_adoquines.pt`)
+
+Desde la carpeta del repo (`cd ~/agv_navigation`), en la Mac. Para salir: `q` o `ESC`.
+
+**3 cámaras (izquierda, frontal, derecha):**
+```bash
+python3 main.py --video video_izquierda_adoquines.mp4 video_frontal_adoquines.mp4 video_derecha_adoquines.mp4 --model 3cams_adoquines.pt
+```
+
+**Solo cámara frontal:**
+```bash
+python3 main.py --front-video video_frontal_adoquines.mp4 --model 3cams_adoquines.pt
+```

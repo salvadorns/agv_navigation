@@ -35,6 +35,7 @@ class DebugVisualizer:
     def __init__(self):
         self.fps_counter = _FPSCounter()
         self.window_name = "AGV Navigation Debug"
+        self._window_created = False
 
     def render(
         self,
@@ -91,6 +92,20 @@ class DebugVisualizer:
             new_w = int(canvas.shape[1] * config.VIS_SCALE)
             new_h = int(canvas.shape[0] * config.VIS_SCALE)
             canvas = cv2.resize(canvas, (new_w, new_h))
+
+        # Ventana redimensionable (se crea una sola vez): se puede estirar
+        # con el mouse o poner en pantalla completa, manteniendo proporción.
+        if not self._window_created:
+            cv2.namedWindow(self.window_name,
+                            cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+            init_w = config.VIS_WINDOW_WIDTH
+            init_h = int(canvas.shape[0] * init_w / canvas.shape[1])
+            cv2.resizeWindow(self.window_name, init_w, init_h)
+            if config.VIS_FULLSCREEN:
+                cv2.setWindowProperty(self.window_name,
+                                      cv2.WND_PROP_FULLSCREEN,
+                                      cv2.WINDOW_FULLSCREEN)
+            self._window_created = True
 
         # Mostrar
         cv2.imshow(self.window_name, canvas)

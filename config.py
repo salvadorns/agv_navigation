@@ -33,7 +33,7 @@ CAMERA_TIMEOUT_SEC = 2.0
 # ==============================================================================
 
 # Ruta al modelo de segmentación entrenado
-MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "best.pt")
+MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "3cams_adoquines.pt")
 
 # Tamaño de imagen para inferencia (mayor = más preciso pero más lento)
 INFERENCE_IMGSZ = 640
@@ -123,10 +123,21 @@ FUSION_FRONT_QUALITY_THRESHOLD = 0.3
 # Umbral de calidad debajo del cual una cámara se excluye de la fusión
 FUSION_EXCLUDE_QUALITY_THRESHOLD = 0.05
 
-# Detección de curva derecha: desplazamiento mínimo normalizado del ahead point
-# Un valor negativo del ahead point normalizado en la cámara derecha indica
-# que el camino se desvía hacia la derecha del AGV
-FUSION_RIGHT_CURVE_THRESHOLD = -0.15
+# Detección de curva derecha.
+# La cámara derecha mira hacia el costado: en un camino RECTO el camino ya le
+# aparece a la izquierda de su imagen (A negativo) y ocupa poca área.
+# Por eso se compara contra una referencia de "camino recto" medida para esta
+# cámara (calibración de montaje). Si se mueve la cámara, hay que volver a medirla.
+# Medido sobre video_derecha_adoquines.mp4 (mediana de 309 cuadros, dic-2026)
+FUSION_RIGHT_STRAIGHT_A = -0.52      # A típico de la cámara derecha en recta
+FUSION_RIGHT_STRAIGHT_AREA = 0.20    # Fracción del ROI con camino en recta
+
+# Hay curva derecha si la cámara derecha ve bastante más camino que en recta
+# (área >= 0.36, solo ~13% de los cuadros medidos)...
+FUSION_RIGHT_CURVE_AREA_FACTOR = 1.8
+# ...o si su ahead point se corre hacia el centro respecto de la referencia
+# (A >= -0.22, solo ~10% de los cuadros medidos)
+FUSION_RIGHT_CURVE_A_SHIFT = 0.30
 
 # Frames consecutivos necesarios para confirmar curva derecha
 FUSION_RIGHT_CURVE_PERSISTENCE = 8
@@ -178,7 +189,14 @@ SAFETY_MIN_VALID_CAMERAS = 1
 # ==============================================================================
 
 # Escala de redimensión para la ventana de debug (1.0 = tamaño completo)
-VIS_SCALE = 0.8
+VIS_SCALE = 1.0
+
+# Ancho inicial de la ventana de debug en píxeles (después se puede estirar
+# con el mouse o poner en pantalla completa con el botón verde)
+VIS_WINDOW_WIDTH = 1800
+
+# Abrir la ventana de debug en pantalla completa
+VIS_FULLSCREEN = True
 
 # Color del overlay de máscara (BGR)
 VIS_MASK_COLOR = (0, 200, 0)       # Verde

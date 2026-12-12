@@ -160,7 +160,8 @@ class MultiCameraFusion:
             effective_weights=self.last_weights,
             global_quality=global_quality,
             num_valid_cameras=num_valid,
-            valid=True
+            valid=True,
+            right_curve=right_curve_detected and CameraPosition.RIGHT in usable,
         )
 
     def _detect_right_curve(
@@ -169,31 +170,52 @@ class MultiCameraFusion:
         """
         Detecta si la cámara derecha muestra una curva a la derecha sostenida.
 
-        Criterio: el ahead point normalizado de la cámara derecha es
-        consistentemente negativo (camino hacia la izquierda de su frame
-        = curva a la derecha del AGV) durante N frames consecutivos.
+        La cámara derecha mira hacia el costado, así que en un camino RECTO
+        el camino ya le aparece corrido a la izquierda de su imagen (A negativo)
+        y ocupa poca área. Por eso no se compara contra cero, sino contra una
+        referencia de "camino recto" medida para esta cámara (calibración de
+        montaje, en config.py).
+
+        En una curva a la derecha el camino se mete delante de la cámara derecha:
+        - ve MÁS camino (el área supera la referencia por un factor), o
+        - el ahead point se corre hacia el centro (A sube respecto de la referencia).
+
+        Debe cumplirse durante N frames consecutivos.
 
         Returns:
             True si se detecta curva derecha sostenida.
         """
         if right_result is None or not right_result.is_usable:
-            self._right_curve_history.append(0.0)
+            self._right_curve_history.append(False)
             return False
 
+        area = _road_area_ratio(right_result.clean_mask)
         ahead_norm = right_result.trajectory.ahead_point_norm
-        self._right_curve_history.append(ahead_norm)
 
-        # Verificar si hay suficientes frames y todos indican curva
+        more_road = area >= (
+            config.FUSION_RIGHT_STRAIGHT_AREA * config.FUSION_RIGHT_CURVE_AREA_FACTOR
+        )
+        shifted_to_center = (
+            ahead_norm - config.FUSION_RIGHT_STRAIGHT_A
+        ) >= config.FUSION_RIGHT_CURVE_A_SHIFT
+
+        self._right_curve_history.append(more_road or shifted_to_center)
+
+        # Todos los frames recientes deben indicar curva derecha
         if len(self._right_curve_history) < config.FUSION_RIGHT_CURVE_PERSISTENCE:
             return False
 
         recent = list(self._right_curve_history)[
             -config.FUSION_RIGHT_CURVE_PERSISTENCE:
         ]
+        return all(recent)
 
-        # Todos los valores recientes deben indicar curva derecha
-        all_curving = all(
-            v < config.FUSION_RIGHT_CURVE_THRESHOLD for v in recent
-        )
 
-        return all_curving
+def _road_area_ratio(mask) -> float:
+    """Fracción del ROI (sin la franja superior ignorada) cubierta por camino."""
+    if mask is None or mask.size == 0:
+        return 0.0
+    roi = mask[int(mask.shape[0] * config.TRAJECTORY_TOP_IGNORE_RATIO):, :]
+    if roi.size == 0:
+        return 0.0
+    return float((roi > 127).sum()) / roi.size

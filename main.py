@@ -282,7 +282,7 @@ class AGVNavigationPipeline:
     LOG_HEADER = [
         "cuadro", "estado", "linear_x", "angular_z", "calidad_global", "camaras_validas",
         "peso_izq", "peso_frontal", "peso_der", "q_izq", "q_frontal", "q_der",
-        "ahead_fusionado", "heading_fusionado",
+        "ahead_fusionado", "heading_fusionado", "curva_der",
     ]
 
     @staticmethod
@@ -297,6 +297,7 @@ class AGVNavigationPipeline:
             *(f"{camera_results[p].quality.total:.4f}"
               for p in (CameraPosition.LEFT, CameraPosition.FRONT, CameraPosition.RIGHT)),
             f"{fusion.ahead_point_norm:.4f}", f"{fusion.heading_angle:.2f}",
+            int(fusion.right_curve),
         ]
 
     def _write_debug_frame(self, canvas):
